@@ -2592,10 +2592,23 @@ app.post(
         });
       }
 
-      const data =
-        await getRateHawkOrderInfo({
-          partnerOrderId,
+      // APIR-56879: order/info is not a booking-status polling endpoint.
+      const state = rateHawkBookingChecks.get(partnerOrderId);
+      if (!state || state.result.mustCheckStatus) {
+        return res.status(409).json({
+          ok: false,
+          bookingStatus: "processing",
+          mustCheckStatus: true,
+          message: "Veuillez attendre le statut final de la réservation.",
         });
+      }
+      if (!state.infoPromise) {
+        state.infoPromise = getRateHawkOrderInfo({ partnerOrderId }).catch(error => {
+          state.infoPromise = null;
+          throw error;
+        });
+      }
+      const data = await state.infoPromise;
 
       return res.status(200).json(
         data
