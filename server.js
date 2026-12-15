@@ -833,13 +833,43 @@ async function startRateHawkBookingProcess({
 // RATEHAWK - CHECK BOOKING
 // ======================================================
 
+// APIR-56879: poll independently of the browser for the full five-minute window.
+const rateHawkBookingChecks = new Map();
+function beginRateHawkBookingChecks(partnerOrderId) {
+  const existing = rateHawkBookingChecks.get(partnerOrderId);
+  if (existing) return existing;
+  const state = { startedAt: Date.now(), result: { status: "processing", bookingStatus: "processing", mustCheckStatus: true } };
+  rateHawkBookingChecks.set(partnerOrderId, state);
+  void (async () => {
+    const deadline = state.startedAt + 300000;
+    while (Date.now() < deadline) {
+      const started = Date.now();
+      try {
+        const result = await checkRateHawkBookingProcess({ partnerOrderId, signal: AbortSignal.timeout(Math.max(1, Math.min(4000, deadline - started))) });
+        state.result = result;
+        if (!result.mustCheckStatus) break;
+      } catch {
+        state.result = { status: "processing", bookingStatus: "processing", mustCheckStatus: true };
+      }
+      const delay = Math.min(deadline - Date.now(), Math.max(1000, 4000 - (Date.now() - started)));
+      if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    }
+    if (state.result.mustCheckStatus) state.result = { ...state.result, status: "unknown", bookingStatus: "processing", mustCheckStatus: false, pollingExpired: true };
+    const cleanup = setTimeout(() => { if (rateHawkBookingChecks.get(partnerOrderId) === state) rateHawkBookingChecks.delete(partnerOrderId); }, 3600000);
+    cleanup.unref();
+  })().catch(error => console.error("RateHawk status polling:", error.message));
+  return state;
+}
+
 async function checkRateHawkBookingProcess({
   partnerOrderId,
+  signal,
 }) {
   const response = await fetch(
     `${RATEHAWK_API_BASE}/api/b2b/v3/hotel/order/booking/finish/status/`,
     {
       method: "POST",
+      signal,
       headers: getRateHawkHeaders(),
       body: JSON.stringify({
         partner_order_id: partnerOrderId,
@@ -2477,6 +2507,7 @@ app.post(
           amountSellB2b2c,
         });
 
+      if (data.mustCheckStatus) beginRateHawkBookingChecks(partnerOrderId);
       return res.status(200).json(
         data
       );
@@ -2519,10 +2550,7 @@ app.post(
         });
       }
 
-      const data =
-        await checkRateHawkBookingProcess({
-          partnerOrderId,
-        });
+      const data = beginRateHawkBookingChecks(partnerOrderId).result;
 
       return res.status(200).json(
         data
