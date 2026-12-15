@@ -2636,6 +2636,15 @@ app.post(
   "/api/ratehawk/booking/cancel",
   async (req, res) => {
     try {
+      // Support-only cancellation; never expose this secret to the browser.
+      const expected = process.env.RATEHAWK_CANCELLATION_SECRET || "";
+      const supplied = String(req.get("x-ratehawk-cancellation-secret") || "");
+      if (!expected || !supplied || !crypto.timingSafeEqual(
+        crypto.createHash("sha256").update(expected).digest(),
+        crypto.createHash("sha256").update(supplied).digest()
+      )) {
+        return res.status(403).json({ ok: false, message: "Annulation réservée au support HAVENA." });
+      }
       const partnerOrderId =
         String(
           req.body
