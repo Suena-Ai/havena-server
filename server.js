@@ -452,6 +452,21 @@ async function suggestRateHawkHotelAndRegion({
 // RATEHAWK - RECHERCHE PAR REGION
 // ======================================================
 
+// APIR-56879: shared per-process rolling 60-second quotas, not per visitor.
+const rateHawkRequestWindows = new Map();
+function reserveRateHawkRequest(endpoint, limit) {
+  const now = Date.now();
+  const recent = (rateHawkRequestWindows.get(endpoint) || []).filter(t => t > now - 60000);
+  if (recent.length >= limit) {
+    const error = new Error("RateHawk : limite de requêtes atteinte, veuillez réessayer.");
+    error.status = 429;
+    error.retryAfter = Math.max(1, Math.ceil((recent[0] + 60000 - now) / 1000));
+    throw error;
+  }
+  recent.push(now);
+  rateHawkRequestWindows.set(endpoint, recent);
+}
+
 async function searchRateHawkHotelsByRegion({
   checkin,
   checkout,
@@ -469,7 +484,8 @@ async function searchRateHawkHotelsByRegion({
   let response;
 
   try {
-    response = await fetch(
+    reserveRateHawkRequest("search/serp/region/", 10);
+  response = await fetch(
       `${RATEHAWK_API_BASE}/api/b2b/v3/search/serp/region/`,
       {
         method: "POST",
@@ -534,7 +550,8 @@ async function getRateHawkHotelPage({
   let response;
 
   try {
-    response = await fetch(
+    reserveRateHawkRequest("search/hp/", 10);
+  response = await fetch(
       `${RATEHAWK_API_BASE}/api/b2b/v3/search/hp/`,
       {
         method: "POST",
@@ -609,6 +626,7 @@ const timeoutId =
 let response;
 
 try {
+  reserveRateHawkRequest("hotel/prebook/", 30);
   response = await fetch(
     `${RATEHAWK_API_BASE}/api/b2b/v3/hotel/prebook/`,
     {
