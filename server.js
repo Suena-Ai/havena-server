@@ -464,7 +464,7 @@ async function searchRateHawkHotelsByRegion({
 
   const timeoutId = setTimeout(() => {
     controller.abort();
-  }, 60000);
+  }, 30000);
 
   let response;
 
@@ -489,7 +489,7 @@ async function searchRateHawkHotelsByRegion({
   } catch (error) {
     if (error?.name === "AbortError") {
       throw new Error(
-        "RateHawk : délai de recherche dépassé (60 secondes)."
+        "RateHawk : délai de recherche dépassé (30 secondes)."
       );
     }
 
@@ -529,7 +529,7 @@ async function getRateHawkHotelPage({
 
   const timeoutId = setTimeout(() => {
     controller.abort();
-  }, 60000);
+  }, 30000);
 
   let response;
 
@@ -554,7 +554,7 @@ async function getRateHawkHotelPage({
   } catch (error) {
     if (error?.name === "AbortError") {
       throw new Error(
-        "RateHawk : délai de recherche hôtel dépassé (60 secondes)."
+        "RateHawk : délai de recherche hôtel dépassé (30 secondes)."
       );
     }
 
