@@ -22,7 +22,7 @@ const app = express();
 const upload = multer({ storage: multer.memoryStorage() });
 
 const FRONTEND_URL = "https://www.havena1.fr";
-const BACKEND_URL = "https://havena-server.onrender.com";
+const BACKEND_URL = process.env.BACKEND_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "https://havena-server-production.up.railway.app");
 // ======================================================
 // RATEHAWK / ETG API
 // ======================================================
