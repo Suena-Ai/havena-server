@@ -21,3 +21,4 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: node --check server.js
+      - run: node --test tests/ratehawk-certification.test.cjs
