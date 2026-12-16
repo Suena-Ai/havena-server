@@ -2102,6 +2102,10 @@ const currency = isSandbox ? "USD" : "EUR";
         error
       );
 
+      if (error.status === 429) {
+        res.set("Retry-After", String(error.retryAfter || 60));
+        return res.status(429).json({status:"error",error:"rate_limit",message:error.message});
+      }
       return res.status(500).json({
         ok: false,
         message: error.message,
@@ -2187,6 +2191,10 @@ const currency = isSandbox ? "USD" : "EUR";
         error
       );
 
+      if (error.status === 429) {
+        res.set("Retry-After", String(error.retryAfter || 60));
+        return res.status(429).json({status:"error",error:"rate_limit",message:error.message});
+      }
       return res.status(500).json({
         ok: false,
         message: error.message,
@@ -2229,6 +2237,10 @@ app.post(
         error
       );
 
+      if (error.status === 429) {
+        res.set("Retry-After", String(error.retryAfter || 60));
+        return res.status(429).json({status:"error",error:"rate_limit",message:error.message});
+      }
       return res.status(500).json({
         ok: false,
         message: error.message,
