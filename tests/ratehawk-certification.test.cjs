@@ -1,0 +1,10 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('server.js','utf8');
+const extract = (a,b) => source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+const limiter = extract('const rateHawkRequestWindows','async function searchRateHawkHotelsByRegion');
+const checker = extract('async function checkRateHawkBookingProcess','// ======================================================');
+test('standard rate limits',()=>{const c=vm.createContext({});vm.runInContext(limiter,c);for(const [endpoint,limit] of [['region',10],['hp',10],['prebook',30]]){for(let i=0;i<limit;i++)c.reserveRateHawkRequest(endpoint,limit);assert.throws(()=>c.reserveRateHawkRequest(endpoint,limit),e=>e.status===429&&e.retryAfter>0);}});
+for(const [label,http,body,expected,poll] of [['success',200,{status:'ok'},'success',false],['processing',200,{status:'processing'},'processing',true],['timeout',200,{status:'error',error:'timeout'},'processing',true],['unknown',200,{status:'error',error:'unknown'},'processing',true],['server error',503,{},'processing',true],['book limit',200,{status:'error',error:'book_limit'},'failed',false]])test(label,async()=>{const c=vm.createContext({RATEHAWK_API_BASE:'https://invalid.example',getRateHawkHeaders:()=>({}),fetch:async()=>({status:http,json:async()=>body})});vm.runInContext(checker,c);const r=await c.checkRateHawkBookingProcess({partnerOrderId:'test'});assert.equal(r.bookingStatus,expected);assert.equal(r.mustCheckStatus,poll);});
